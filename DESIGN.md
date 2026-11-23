@@ -57,7 +57,8 @@ To ensure the plate reaches full mechanical tilt to the desk without the foam ac
 * **Settling Delay:** A 50ms delay prevents cursor jerk from foam rebound when re-engaging the touch clutch.
 * **Touch Clutch Gestures:** Single tap and hold engages normal 1x velocity mapping. Double-tap and hold engages momentary 2x sprint speed ($2000\text{ px/sec}$) for traversing wide or multi-monitor screens. Releasing the thumb instantly disengages sprint and freezes the cursor.
 * **On-demand Tare:** The resting angle baseline is calibrated on boot and on demand via the serial `z` command or a capacitive touch triple-tap.
-* **Interactive 2-Character Serial CLI:** Built-in command interpreter over native USB CDC (`./build.sh monitor`) for live tuning (`d+`/`d-`, `t+`/`t-`, `s+`/`s-`, `u+`/`u-`, `++`, `--`, `i`, `j`, `z`, `c`, `b`, `x`, `y`, `P`, `q`).
+* **Sensor Fault Tolerance & Visual Alert:** I2C transactions are validated on every 10ms frame. Transient single-frame glitches are filtered out to prevent cursor jumps. If 3 consecutive read failures occur, the status LED flashes purple 3 times as a visual hardware alert while feeding the watchdog.
+* **Interactive 2-Character Serial CLI:** Built-in command interpreter over native USB CDC (`./build.sh monitor`) for live tuning (`d+`/`d-`, `t+`/`t-`, `s+`/`s-`, `u+`/`u-`, `++`, `--`, `i`, `j`, `r`, `z`, `c`, `b`, `x`, `y`, `P`, `!`, `q`).
 
 ## 6. Wiring & Sensor Orientation
 

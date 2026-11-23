@@ -15,8 +15,12 @@ void ConfigManager::load() {
   config.settleDelay       = prefs.getInt("settle_ms", 50);
   config.invertPitch       = prefs.getBool("inv_pitch", false);
   config.invertRoll        = prefs.getBool("inv_roll", false);
-  config.touchHigh         = prefs.getInt("touch_hi", 150000);
-  config.touchLow          = (int)(config.touchHigh * 0.75f);
+  config.touchHigh         = prefs.getInt("touch_hi", 30000);
+  if (config.touchHigh > 60000) {
+    // Migration: Old firmware versions used 150,000 scale prior to Core 4.0
+    config.touchHigh = 30000;
+  }
+  config.touchLow          = (int)(config.touchHigh * 0.80f);
   config.clutchOverride    = prefs.getBool("clutch_ovr", false);
   config.enableTouchButtons = prefs.getBool("btn_touch", true);
   config.pitchOffset       = 0.0f; // Calibrated fresh on boot/demand (RAM only)
@@ -25,7 +29,7 @@ void ConfigManager::load() {
 }
 
 void ConfigManager::save() {
-  config.touchLow = (int)(config.touchHigh * 0.75f);
+  config.touchLow = (int)(config.touchHigh * 0.80f);
   prefs.putFloat("max_tilt", config.maxTilt);
   prefs.putFloat("max_speed", config.maxSpeed);
   prefs.putFloat("deadzone", config.deadzone);

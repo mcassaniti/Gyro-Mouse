@@ -1,4 +1,5 @@
 #include "SerialCLI.h"
+#include "CrashTracker.h"
 #include <esp32-hal-tinyusb.h>
 #include <soc/rtc_cntl_reg.h>
 
@@ -59,6 +60,19 @@ void SerialCLI::update(MotionState state) {
                   dX, dY,
                   stateStr);
   }
+
+  // Periodic Live Touch Stream ('j')
+  if (touchTelemetry && (millis() - lastTouchTelemetryTime >= 200)) {
+    lastTouchTelemetryTime = millis();
+    Serial.printf("[TOUCH STREAM] Clutch(G6): %-6d [Min:%d, Max:%d | ON>=%d] | Btn4(G1): %-6d | Btn5(G2): %-6d | State: %s\n",
+                  Clutch.getRawValue(),
+                  Clutch.getMinRaw(),
+                  Clutch.getMaxRaw(),
+                  Config.config.touchHigh,
+                  Buttons.getRawValue(PIN_TOUCH_BTN4),
+                  Buttons.getRawValue(PIN_TOUCH_BTN5),
+                  Clutch.isEngaged() ? "ENGAGED" : "RELEASED");
+  }
 }
 
 void SerialCLI::handleCommand(char c) {
@@ -99,10 +113,15 @@ void SerialCLI::handleCommand(char c) {
         touchTelemetry = !touchTelemetry;
         if (touchTelemetry) {
           Clutch.resetPeaks();
-          Serial.println(F("[TOUCH] Live touch event logging ON (Outputs on Press/Release). Send 'j' to toggle OFF."));
+          Serial.println(F("[TOUCH] Live touch stream ON (200ms periodic + events). Send 'j' to toggle OFF."));
         } else {
-          Serial.println(F("[TOUCH] Live touch event logging OFF. Send 'j' to toggle ON."));
+          Serial.println(F("[TOUCH] Live touch stream OFF. Send 'j' to toggle ON."));
         }
+        return;
+
+      case 'r':
+      case 'R':
+        printSensorReport();
         return;
 
       case 'z':
@@ -163,6 +182,10 @@ void SerialCLI::handleCommand(char c) {
         wasConnected = false;
         Serial.println(F("\n[SESSION] Serial session closed by device. Goodbye!\x04"));
         Serial.flush();
+        return;
+
+      case '!':
+        CrashTracker.printHistory();
         return;
 
       // 2-character prefixes
@@ -233,15 +256,15 @@ void SerialCLI::handleCommand(char c) {
     }
   } else if (first == 'u') {
     if (second == '+' || second == '=') {
-      Config.config.touchHigh += 5000;
-      if (Config.config.touchHigh > 300000) Config.config.touchHigh = 300000;
-      Config.config.touchLow = (int)(Config.config.touchHigh * 0.75f);
-      Serial.printf("[CONFIG] (u+) Touch Thresholds increased -> ON: %d | OFF: %d (75%%)\n", Config.config.touchHigh, Config.config.touchLow);
+      Config.config.touchHigh += 1000;
+      if (Config.config.touchHigh > 60000) Config.config.touchHigh = 60000;
+      Config.config.touchLow = (int)(Config.config.touchHigh * 0.80f);
+      Serial.printf("[CONFIG] (u+) Touch Thresholds increased -> ON: %d | OFF: %d (80%%)\n", Config.config.touchHigh, Config.config.touchLow);
     } else if (second == '-' || second == '_') {
-      Config.config.touchHigh -= 5000;
-      if (Config.config.touchHigh < 25000) Config.config.touchHigh = 25000;
-      Config.config.touchLow = (int)(Config.config.touchHigh * 0.75f);
-      Serial.printf("[CONFIG] (u-) Touch Thresholds decreased -> ON: %d | OFF: %d (75%%)\n", Config.config.touchHigh, Config.config.touchLow);
+      Config.config.touchHigh -= 1000;
+      if (Config.config.touchHigh < 10000) Config.config.touchHigh = 10000;
+      Config.config.touchLow = (int)(Config.config.touchHigh * 0.80f);
+      Serial.printf("[CONFIG] (u-) Touch Thresholds decreased -> ON: %d | OFF: %d (80%%)\n", Config.config.touchHigh, Config.config.touchLow);
     } else {
       Serial.printf("[ERROR] Invalid combination: \"%c%c\". Expected 'u+' or 'u-'.\n", first, second);
     }
@@ -276,13 +299,15 @@ void SerialCLI::printHelp() {
   Serial.println(F("     ++    | Save Current Configuration to NVS Flash"));
   Serial.println(F("     --    | Factory Reset Configuration to Defaults"));
   Serial.println(F("      i    | Toggle Live Motion Telemetry Stream (ON / OFF)"));
-  Serial.println(F("      j    | Toggle Live Touch Event Logging (Press / Release)"));
+  Serial.println(F("      j    | Toggle Live Touch Stream & Events (ON / OFF)"));
+  Serial.println(F("      r    | Display Complete Sensor Diagnostic Report"));
   Serial.println(F("      z    | Zero / Tare Gyro Baseline (RAM or Triple-Tap)"));
   Serial.println(F("      c    | Toggle Clutch Override (Always Move vs Touch Required)"));
   Serial.println(F("      b    | Toggle Touch Buttons 4/5 (Enable/Disable GPIO 1/2)"));
   Serial.println(F("      x    | Toggle Roll (X-Axis) Inversion (Normal / Inverted)"));
   Serial.println(F("      y    | Toggle Pitch (Y-Axis) Inversion (Normal / Inverted)"));
   Serial.println(F("      P    | Enter ROM Bootloader / Programming Mode (Flash Ready)"));
+  Serial.println(F("      !    | Display System Reset & Crash History (Last 8 Boots)"));
   Serial.println(F("   h / ?   | Display this Help & Configuration Menu"));
   Serial.println(F("     q     | Quit Serial Monitor Session (Exit to shell)"));
   Serial.println(F("================================================================="));
@@ -298,7 +323,10 @@ void SerialCLI::printSensorReport() {
   Serial.printf("  Active Angles (Offset)  : Pitch: %+6.2f°, Roll: %+6.2f°\n", Gyro.getActivePitch(), Gyro.getActiveRoll());
   Serial.printf("  Deadzone Threshold      : %.2f deg\n", Config.config.deadzone);
   Serial.printf("  Temperature             : %.2f °C\n", Gyro.getTemp());
-  Serial.printf("  Touch Thresholds        : ON >= %d | OFF <= %d (75%% hysteresis)\n", Config.config.touchHigh, Config.config.touchLow);
+  Serial.printf("  MPU Comm Health         : %s (Total Errors: %u, Consecutive: %u)\n",
+                Gyro.getConsecutiveFailures() == 0 ? "HEALTHY" : "DEGRADED",
+                Gyro.getTotalFailures(), Gyro.getConsecutiveFailures());
+  Serial.printf("  Touch Thresholds        : ON >= %d | OFF <= %d (80%% hysteresis)\n", Config.config.touchHigh, Config.config.touchLow);
   Serial.printf("  Clutch (GPIO 6)         : Raw: %d [Observed Min: %d, Max: %d] (%s%s)\n",
                 Clutch.getRawValue(),
                 Clutch.getMinRaw(),

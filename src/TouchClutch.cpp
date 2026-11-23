@@ -4,6 +4,8 @@
 TouchClutch Clutch;
 
 void TouchClutch::begin() {
+  touchRead(PIN_TOUCH);
+  delay(30);
   lastRawValue = touchRead(PIN_TOUCH);
   minRaw = lastRawValue;
   maxRaw = lastRawValue;

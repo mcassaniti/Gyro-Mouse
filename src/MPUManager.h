@@ -25,12 +25,24 @@ public:
   float getTemp();
 
   void scanI2C();
+  uint32_t getConsecutiveFailures() const { return consecutiveFailures; }
+  uint32_t getTotalFailures() const { return totalFailures; }
 
 private:
   MPU6050 mpu{Wire};
   bool ready = false;
   float rawPitch = 0.0f;
   float rawRoll  = 0.0f;
+  float accX     = 0.0f;
+  float accY     = 0.0f;
+  float accZ     = 1.0f;
+  float temp     = 0.0f;
+
+  uint32_t consecutiveFailures = 0;
+  uint32_t totalFailures = 0;
+
+  bool readRawData(int16_t* rawData);
+  void triggerErrorAlert();
 };
 
 extern MPUManager Gyro;

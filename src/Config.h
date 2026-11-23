@@ -14,14 +14,12 @@
 #define PIN_I2C_SDA   4    // I2C Data
 #define PIN_I2C_SCL   5    // I2C Clock
 
-// Universal Status LED Control (supports both WS2812 RGB and standard GPIO LEDs)
+// Universal Status LED Control (WS2812 RGB via RMT on ESP32-S3 SuperMini)
 inline void setStatusLED(bool on, uint8_t r = 0, uint8_t g = 64, uint8_t b = 0) {
   if (on) {
     rgbLedWrite(PIN_LED, r, g, b);
-    digitalWrite(PIN_LED, HIGH);
   } else {
     rgbLedWrite(PIN_LED, 0, 0, 0);
-    digitalWrite(PIN_LED, LOW);
   }
 }
 
@@ -37,9 +35,9 @@ struct AppConfig {
   bool  invertPitch      = false;   // Forward/up tilt moves cursor UP
   bool  invertRoll       = false;   // Right tilt moves cursor RIGHT
   
-  // Touch Thresholds (Schmitt Trigger with 75% Hysteresis)
-  int   touchHigh        = 150000;  // Threshold to engage touch (firm touch contact)
-  int   touchLow         = 112500;  // Threshold to release touch (75% of touchHigh)
+  // Touch Thresholds (Schmitt Trigger with 80% Hysteresis)
+  int   touchHigh        = 30000;   // Threshold to engage touch (firm contact, baseline ~23k)
+  int   touchLow         = 24000;   // Threshold to release touch (80% of touchHigh)
   bool  clutchOverride   = false;   // True = always move, ignore touch switch
   bool  enableTouchButtons = true;  // GPIO 1 (Btn 4) and GPIO 2 (Btn 5) active
   

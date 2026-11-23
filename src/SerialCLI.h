@@ -19,6 +19,7 @@ public:
 
 private:
   unsigned long lastTelemetryTime = 0;
+  unsigned long lastTouchTelemetryTime = 0;
   bool touchTelemetry = false;
   bool wasConnected = false;
   char pendingChar = '\0';

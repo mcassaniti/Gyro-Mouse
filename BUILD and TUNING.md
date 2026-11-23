@@ -48,7 +48,7 @@ The cursor speed should be set based on fine movement. If you can drag over a li
 
 ## 3. Interactive Serial CLI & Tuning Reference
 
-Connect to the live CLI using `./build.sh monitor`. All settings can be adjusted on the fly:
+Connect to the live CLI using `./build.sh monitor` on Linux, or `powershell -ExecutionPolicy Bypass -File .\monitor.ps1` on Windows (no extra software or Python needed). All settings can be adjusted on the fly:
 
 ### CLI Commands Reference
 
@@ -57,19 +57,30 @@ Connect to the live CLI using `./build.sh monitor`. All settings can be adjusted
 | `d+` / `d-` | **Deadzone** | $0.05^\circ - 1.50^\circ$ ($\pm 0.05^\circ$) | Adjust resting deadzone threshold ($0.35^\circ$ default). |
 | `t+` / `t-` | **Max Tilt Angle** | $0.80^\circ - 6.50^\circ$ ($\pm 0.05^\circ$) | Adjust max tilt angle required for top speed ($3.50^\circ$ default). |
 | `s+` / `s-` | **Cursor Speed** | $100 - 6000$ ($\pm 50$) | Adjust maximum cursor velocity in pixels/second (1000 px/sec default). |
-| `u+` / `u-` | **Touch Threshold** | $25000 - 300000$ ($\pm 5000$) | Adjust capacitive touch thresholds (75% linked hysteresis, 150000 default). |
+| `u+` / `u-` | **Touch Threshold** | $10000 - 60000$ ($\pm 1000$) | Adjust capacitive touch thresholds (80% linked hysteresis, 30000 default). |
 | `++` | **Save to Flash** | — | Save current tuning configuration to NVS memory. |
 | `--` | **Factory Reset** | — | Reset all configuration settings back to defaults in flash. |
 | `i` | **Motion Telemetry** | — | Toggle real-time angle and cursor velocity stream ON/OFF. |
-| `j` | **Touch Events** | — | Toggle live touch event logging on button/clutch press/release ON/OFF. |
+| `j` | **Touch Telemetry** | — | Toggle live touch stream (200ms periodic raw readings) & event logging ON/OFF. |
+| `r` | **Sensor Report** | — | Print complete instantaneous diagnostic report (accelerations, angles, touch raw, min/max). |
 | `z` | **Zero / Tare** | — | Calibrate current resting angles as $0^\circ$ baseline in dynamic RAM (or triple-tap clutch). |
 | `c` | **Clutch Override** | — | Toggle clutch mode (Always Move vs Capacitive Touch Required). |
 | `b` | **Touch Buttons 4/5** | — | Toggle Touch Buttons 4 and 5 active (Disable when GPIO 1/2 are floating). |
 | `x` | **Invert Roll** | — | Toggle Roll (X-Axis) cursor movement direction inversion. |
 | `y` | **Invert Pitch** | — | Toggle Pitch (Y-Axis) cursor movement direction inversion. |
 | `P` | **Programming Mode** | — | Software trigger to reboot ESP32-S3 into ROM bootloader for flashing. |
+| `!` | **Crash History** | — | Display recent reset reasons, freeze breadcrumbs, and uptime history. |
 | `h` / `?` | **Help Menu** | — | Display interactive help menu and current NVS configuration summary. |
 | `q` / `Ctrl+C` | **Quit Session** | — | Close serial session and return cleanly to terminal shell. |
+
+### Status LED Indicators
+
+* **Off:** Mouse idle / clutch released.
+* **Red:** Normal 1x cursor velocity control (Touch clutch engaged).
+* **Blue:** 2x Sprint speed (Double-tap & hold gesture engaged).
+* **Green Flash:** Tare calibration confirmation (Triple-tap gesture).
+* **Amber / Yellow:** Tare baseline calibration in progress (Sampling resting angles).
+* **Purple Flash (3x):** Gyro communication failure alert (3 consecutive I2C read failures). Single glitches are filtered out.
 
 ### Touch Clutch Gestures
 

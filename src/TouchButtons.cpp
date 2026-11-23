@@ -12,6 +12,9 @@ void TouchButtons::begin() {
   if (!Config.config.enableTouchButtons) {
     return;
   }
+  touchRead(btn4.pin);
+  touchRead(btn5.pin);
+  delay(30);
   btn4.lastRaw = touchRead(btn4.pin);
   btn5.lastRaw = touchRead(btn5.pin);
 }
@@ -26,12 +29,12 @@ void TouchButtons::update() {
 
 void TouchButtons::updateChannel(TouchButtonChannel &ch) {
   int raw = touchRead(ch.pin);
+  ch.lastRaw = raw;
   
   // Ignore hardware overflow / timeout on floating pins
   if (raw > 1000000 || raw <= 0) {
     return;
   }
-  ch.lastRaw = raw;
 
   // Schmitt Trigger Hysteresis using Config thresholds
   if (ch.lastRaw >= Config.config.touchHigh) {

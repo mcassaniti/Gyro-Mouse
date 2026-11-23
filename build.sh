@@ -69,6 +69,16 @@ setup_toolchain() {
         echo -e "${YELLOW}[SETUP] Installing MPU6050_light library...${NC}"
         "$CLI_BIN" lib install "MPU6050_light" --config-file "$CONFIG_FILE"
     fi
+
+    # Patch upstream ESP32 Core 4.0.0 bug: missing SOC_TOUCH_MAX_CHAN_ID fallback in esp32-hal-gpio.c
+    local GPIO_HAL
+    GPIO_HAL="$(find "$DATA_DIR/packages/esp32/hardware/esp32" -name "esp32-hal-gpio.c" 2>/dev/null | head -n 1 || true)"
+    if [ -n "$GPIO_HAL" ] && [ -f "$GPIO_HAL" ] && ! grep -q "SOC_TOUCH_MAX_CHAN_ID" "$GPIO_HAL"; then
+        echo -e "${YELLOW}[SETUP] Patching touch sensor fallback in esp32-hal-gpio.c...${NC}"
+        sed -i '/#if SOC_TOUCH_SENSOR_NUM > 0/i #ifndef SOC_TOUCH_SENSOR_NUM\n#ifdef SOC_TOUCH_MAX_CHAN_ID\n#define SOC_TOUCH_SENSOR_NUM (SOC_TOUCH_MAX_CHAN_ID + 1)\n#endif\n#endif' "$GPIO_HAL"
+        sed -i 's|"soc/touch_sensor_periph.h"|"hal/touch_sensor_periph.h"|' "$GPIO_HAL"
+        rm -f "$CACHE_DIR"/core/esp32-hal-gpio.c.o "$CACHE_DIR"/core/core.a
+    fi
 }
 
 # ------------------------------------------------------------------------------
