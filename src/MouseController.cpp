@@ -1,17 +1,71 @@
 #include "MouseController.h"
+#include <esp_private/startup_internal.h>
+#include <tusb.h>
+
+// Configure USB descriptor for Bus-Powered + Remote Wakeup BEFORE app_main()
+// calls USB.begin() (required when CDCOnBoot=cdc is enabled).
+ESP_SYSTEM_INIT_FN(configure_usb_remote_wakeup, SECONDARY, BIT(0), 999) {
+  USB.usbAttributes(TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP);
+  return ESP_OK;
+}
 
 MouseController MousePad;
 
+void MouseController::usbEventCallback(void* arg, esp_event_base_t event_base, int32_t event_id, void* event_data) {
+  (void)arg;
+  if (event_base != ARDUINO_USB_EVENTS) {
+    return;
+  }
+  arduino_usb_event_data_t* data = static_cast<arduino_usb_event_data_t*>(event_data);
+
+  switch (event_id) {
+    case ARDUINO_USB_SUSPEND_EVENT:
+      MousePad.usbSuspended = true;
+      MousePad.remoteWakeupEnabled = (data != nullptr) ? data->suspend.remote_wakeup_en : false;
+      break;
+    case ARDUINO_USB_RESUME_EVENT:
+    case ARDUINO_USB_STARTED_EVENT:
+    case ARDUINO_USB_STOPPED_EVENT:
+      MousePad.usbSuspended = false;
+      MousePad.remoteWakeupEnabled = false;
+      break;
+    default:
+      break;
+  }
+}
+
 void MouseController::begin() {
+  USB.onEvent(ARDUINO_USB_ANY_EVENT, usbEventCallback);
+  usbSuspended = tud_suspended();
   mouse.begin();
   USB.begin();
 }
 
+bool MouseController::isUSBSuspended() const {
+  return usbSuspended || tud_suspended();
+}
+
+void MouseController::requestRemoteWakeup() {
+  unsigned long now = millis();
+  if (now - lastWakeupAttemptMs < 500) {
+    return;
+  }
+  lastWakeupAttemptMs = now;
+  tud_remote_wakeup();
+}
+
 void MouseController::pressButton(uint8_t b) {
+  // Ignore touch buttons while USB is suspended so accidental grazes never wake the host
+  if (isUSBSuspended()) {
+    return;
+  }
   mouse.press(b);
 }
 
 void MouseController::releaseButton(uint8_t b) {
+  if (isUSBSuspended()) {
+    return;
+  }
   mouse.release(b);
 }
 
@@ -45,7 +99,11 @@ MotionState MouseController::process(float activePitch, float activeRoll, bool i
   lastMoveY = targetMoveY;
 
   if (lastMoveX != 0 || lastMoveY != 0) {
-    mouse.move(lastMoveX, lastMoveY, 0);
+    if (isUSBSuspended()) {
+      requestRemoteWakeup();
+    } else {
+      mouse.move(lastMoveX, lastMoveY, 0);
+    }
     return STATE_MOVING;
   }
 

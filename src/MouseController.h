@@ -28,6 +28,8 @@ public:
   void pressButton(uint8_t b);
   void releaseButton(uint8_t b);
   bool isButtonPressed(uint8_t b);
+  bool isUSBSuspended() const;
+  bool isRemoteWakeupEnabled() const { return remoteWakeupEnabled; }
 
 private:
   USBHIDMouse mouse;
@@ -35,8 +37,14 @@ private:
   int lastMoveY = 0;
   int targetMoveX = 0;
   int targetMoveY = 0;
+
+  volatile bool usbSuspended = false;
+  volatile bool remoteWakeupEnabled = false;
+  unsigned long lastWakeupAttemptMs = 0;
   
   int calculateVelocity(float angle, float speedMultiplier = 1.0f);
+  void requestRemoteWakeup();
+  static void usbEventCallback(void* arg, esp_event_base_t event_base, int32_t event_id, void* event_data);
 };
 
 extern MouseController MousePad;
